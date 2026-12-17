@@ -1,29 +1,19 @@
 "use strict";
 
 // 1. IMPORTS AND SHARED STATE
-// Read the billing API and define the storage key and DOM helpers.
-const { menu, byId, money, calculate, report } = Canteen;
-const key = "tiffin-counter-v1";
+// Read the billing API and define the UI preference key and DOM helpers.
+const { money, calculate } = Canteen;
+let menu = [], byId = new Map(), inventory = new Map(), sales;
+let loaded = false, loading = false;
 const $ = id => document.getElementById(id);
 
 // Build one HTML row for the receipt and financial breakdown.
 const row = (label, value, final = false) => '<div class="money-row' + (final ? ' total' : '')
     + '"><span>' + label + '</span><b>' + value + '</b></div>';
 
-// state holds the cart and orders; active identifies the view; busy guards writes.
-let state, active = "menu", busy = false;
-
-// 2. LOCAL STORAGE
-// Load saved data, validate the cart and support older saved records.
-function read() {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return { cart: {}, code: "", bills: [], comboEnabled: true };
-    const data = JSON.parse(raw);
-    if (!Array.isArray(data.bills) || !data.cart || !["", "HCL10"].includes(data.code)) throw Error("Saved counter data is unreadable.");
-    calculate(data.cart, data.code);
-    data.comboEnabled ??= true;
-    return data;
-}
+// Cart state stays in memory; orders and counter data come from the API.
+let state = { cart: {}, code: "", bills: [], comboEnabled: true };
+let active = "menu", busy = false;
 
 // Show messages using the accessible notification area.
 function notify(message, error = false) {
@@ -40,10 +30,88 @@ function breakdown(bill) {
         + row("Grand total", money(bill.total), true);
 }
 
+function normalizeMenu(data) {
+    if (!Array.isArray(data) || data.length !== Canteen.menu.length) throw Error("The menu response is invalid.");
+    const ids = new Set();
+    for (const item of data) {
+        const billingItem = Canteen.byId.get(item.id);
+        if (ids.has(item.id) || !billingItem || item.price !== billingItem.price || item.initial !== billingItem.initial)
+            throw Error("The menu does not match the supported billing items.");
+        ids.add(item.id);
+    }
+    return data;
+}
+
+function normalizeInventory(data, items) {
+    if (!Array.isArray(data)) throw Error("The inventory response is invalid.");
+    const stock = new Map(data.map(item => [item.id, item.stock]));
+    for (const item of items) {
+        const quantity = stock.get(item.id);
+        if (!Number.isInteger(quantity) || quantity < 0 || quantity > item.initial)
+            throw Error("The inventory response has an invalid stock level.");
+    }
+    return stock;
+}
+
+function normalizeSales(data, items, stock) {
+    if (!data || !Array.isArray(data.items) || !Array.isArray(data.top)
+        || ["revenue", "gross", "savings", "tax", "units", "average"].some(key => !Number.isInteger(data[key])))
+        throw Error("The sales report response is invalid.");
+    const rows = new Map(data.items.map(item => [item.id, item]));
+    const reportItems = new Map(items.map(item => {
+        const row = rows.get(item.id);
+        if (!row || !Number.isInteger(row.qty) || !Number.isInteger(row.gross))
+            throw Error("The sales report is missing item totals.");
+        return [item.id, { qty: row.qty, gross: row.gross, stock: stock.get(item.id) }];
+    }));
+    return { ...data, items: reportItems };
+}
+
+async function refreshData() {
+    if (loading) return false;
+    loading = true;
+    if (!loaded) {
+        notify("Loading canteen data...");
+        $("place").disabled = true;
+        $("reset").disabled = true;
+        for (const button of document.querySelectorAll("[data-sample]")) button.disabled = true;
+    } else {
+        draw();
+    }
+    try {
+        const [menuData, inventoryData, orderData, reportData] = await Promise.all([
+            Api.getMenu(),
+            Api.getInventory(),
+            Api.getOrders(),
+            Api.getSalesReport()
+        ]);
+        const nextMenu = normalizeMenu(menuData);
+        const nextById = new Map(nextMenu.map(item => [item.id, item]));
+        const nextInventory = normalizeInventory(inventoryData, nextMenu);
+        if (!Array.isArray(orderData)) throw Error("The orders response is invalid.");
+        const nextSales = normalizeSales(reportData, nextMenu, nextInventory);
+        menu = nextMenu;
+        byId = nextById;
+        inventory = nextInventory;
+        state.bills = orderData;
+        sales = nextSales;
+        loaded = true;
+        draw();
+        return true;
+    } catch (err) {
+        notify("Unable to refresh canteen data. " + err.message, true);
+        return false;
+    } finally {
+        loading = false;
+        if (loaded) draw();
+        else $("place").disabled = true;
+    }
+}
+
 // 3. DOM RENDERING
-// Recalculate the current bill and sales before updating every view.
+// Recalculate the current bill and render the latest API data.
 function draw() {
-    const sales = report(state.bills);
+    if (!loaded) return;
     const bill = calculate(state.cart, state.code, state.comboEnabled);
     renderMenu(sales);
     renderCart(bill, sales);
@@ -56,14 +124,14 @@ function renderMenu(sales) {
     const visible = menu.filter(i => i.name.toLowerCase().includes(query));
     $("menu-count").textContent = visible.length + (visible.length === 1 ? " item" : " items");
     $("cards").innerHTML = visible.map(i => {
-        const stock = sales.items.get(i.id).stock;
+        const stock = inventory.get(i.id);
         const qty = state.cart[i.id] || 0;
         const status = stock <= 3 ? '<span class="stock-status">' + (stock ? ' · Low stock' : ' · Sold out') + '</span>' : '';
         return '<article class="product"><img src="assets/' + i.id + '.jpg" alt="' + i.name + '"><div class="product-body"><div class="product-meta">'
             + i.category + '</div><h3>' + i.name + '</h3><div class="stock">' + stock + ' in stock'
             + status + (qty ? ' · ' + qty + ' in cart' : '') + '</div><div class="card-bottom"><span class="price">'
             + money(i.price) + '</span><button class="add" data-action="add" data-id="' + i.id + '" aria-label="Add '
-            + i.name + '"' + (qty >= stock ? ' disabled' : '') + '>' + (!stock ? 'Sold out' : qty >= stock ? 'At limit' : '+ Add')
+            + i.name + '"' + (loading || busy || qty >= stock ? ' disabled' : '') + '>' + (!stock ? 'Sold out' : qty >= stock ? 'At limit' : '+ Add')
             + '</button></div></div></article>';
     }).join("") || '<p class="record">No menu items match your search.</p>';
 }
@@ -73,46 +141,45 @@ function renderCart(bill, sales) {
     $("cart").innerHTML = bill.lines.length ? bill.lines.map(l => {
         const item = byId.get(l.id);
         const control = (act, label, symbol, cls) => '<button class="' + cls + '" data-action="'
-            + act + '" data-id="' + l.id + '" aria-label="' + label + ' ' + item.name + '">' + symbol
+            + act + '" data-id="' + l.id + '" aria-label="' + label + ' ' + item.name
+            + (loading || busy ? '" disabled>' : '">') + symbol
             + '</button>';
         return '<div class="cart-row"><div><span class="cart-name">' + item.name + '</span><small>'
             + money(l.amount) + '</small></div><div class="quantity">' + control("minus", "Decrease", "−", "step")
-            + '<input class="qty" type="number" min="1" step="1" max="' + sales.items.get(l.id).stock
-            + '" value="' + l.qty + '" data-qty="' + l.id + '" aria-label="' + item.name + ' quantity">'
+            + '<input class="qty" type="number" min="1" step="1" max="' + inventory.get(l.id)
+            + '" value="' + l.qty + '" data-qty="' + l.id + '" aria-label="' + item.name + ' quantity"'
+            + (loading || busy ? ' disabled>' : '>')
             + control("add", "Increase", "+", "step") + control("remove", "Remove", "Remove", "remove")
             + '</div></div>';
     }).join("") : '<div class="empty"><div class="bag" aria-hidden="true"></div><strong>Your order is empty</strong>Add an item from the menu to start.</div>';
     $("coupon").value = state.code;
     $("coupon-message").textContent = state.code ? (bill.eligible ? "HCL10 applied · 10% off" : "Coupon not applicable (min ₹300.00 after combo savings).") : "";
     $("totals").innerHTML = breakdown(bill);
-    $("place").disabled = !bill.lines.length || busy;
+    $("place").disabled = !bill.lines.length || busy || loading;
 }
 
 // 4. STATE UPDATES
-// Read the latest state, apply a change, persist it and redraw the interface.
+// Apply a cart or preference change to the in-memory state and redraw.
 async function commit(change) {
-    if (busy) return;
+    if (busy || loading) return false;
+    if (!loaded) {
+        notify("Canteen data is still loading. Please try again.", true);
+        return false;
+    }
     busy = true;
-
-    // Keep changes together; publish state only after LocalStorage succeeds.
-    const update = () => {
-        const next = read();
+    draw();
+    try {
+        const next = { ...state, cart: { ...state.cart } };
         const message = change(next);
-        localStorage.setItem(key, JSON.stringify(next));
         state = next;
         notify(message);
         return true;
-    };
-    try {
-
-        // Use the browser lock API when available to coordinate concurrent tabs.
-        if (navigator.locks) return await navigator.locks.request(key, update);
-        return update();
     } catch (err) {
-        notify(err.name === "QuotaExceededError" ? "Storage is full. This change could not be saved." : err.message, true);
+        notify(err.message, true);
+        return false;
     } finally {
         busy = false;
-        if (state) draw();
+        draw();
     }
 }
 
@@ -131,6 +198,7 @@ document.addEventListener("click", e => {
             else tab.removeAttribute("aria-current");
         }
         notify("");
+        refreshData();
     }
 
     // Handle item addition, removal and quantity changes with stock checks.
@@ -144,7 +212,7 @@ document.addEventListener("click", e => {
             return name + " removed.";
         }
         const wanted = qty + (action === "add" ? 1 : -1);
-        if (wanted > report(next.bills).items.get(id).stock) throw Error("Stock limit reached for " + name + ".");
+        if (wanted > inventory.get(id)) throw Error("Stock limit reached for " + name + ".");
         if (wanted < 1) throw Error("Minimum quantity is 1. Use Remove to take the item off the bill.");
         next.cart[id] = wanted;
         return name + " · quantity " + wanted + ".";
@@ -164,37 +232,29 @@ $("coupon-form").addEventListener("submit", e => {
 });
 
 // 7. CHECKOUT
-// Validate bill, live stock and payment before saving the receipt.
+// Validate the bill and ask the API to save the completed order.
 $("place").addEventListener("click", async () => {
-    const saved = await commit(next => {
-        const bill = calculate(next.cart, next.code, next.comboEnabled);
-        if (!bill.lines.length) throw Error("Add an item before placing an order.");
-        const stock = report(next.bills).items;
-        if (bill.lines.some(l => l.qty > stock.get(l.id).stock)) throw Error("Stock has changed. Update your cart.");
-
-        // Record payment details and timestamp, then clear the current cart.
-        const tender = Canteen.payment($("method").value, $("cash").value, bill.total);
-        next.bills.push({ ...bill, tender, at: new Date().toISOString() });
-        next.cart = {};
-        next.code = "";
-        return "Order " + next.bills.length + " placed · " + money(bill.total) + ". Bill saved to Order history.";
-    });
-    if (saved) resetPayment();
-});
-
-// Reload state and render the latest records.
-function refresh() {
+    if (busy || loading || !loaded) return;
+    busy = true;
+    draw();
     try {
-        state = read();
+        const bill = calculate(state.cart, state.code, state.comboEnabled);
+        if (!bill.lines.length) throw Error("Add an item before placing an order.");
+        checkStock(state.cart);
+        const tender = Canteen.payment($("method").value, $("cash").value, bill.total);
+        await Api.createOrder({ ...bill, tender, at: new Date().toISOString() });
+        state.cart = {};
+        state.code = "";
+        resetPayment();
+        const refreshed = await refreshData();
+        if (!refreshed) notify("Order placed, but the latest canteen data could not be refreshed.", true);
+        else notify("Order placed · " + money(bill.total) + ". Bill saved to Order history.");
+    } catch (err) {
+        notify("Unable to place order. " + err.message, true);
+    } finally {
+        busy = false;
         draw();
-    } catch {
-        notify("Unable to read saved orders. Check browser storage before continuing.", true);
     }
-}
-
-// Refresh this tab when another tab updates the saved counter state.
-window.addEventListener("storage", e => {
-    if (!e.key || e.key === key) refresh();
 });
 
 // Format sequential receipt numbers with leading zeroes.
@@ -205,11 +265,14 @@ const token = id => "#" + String(id).padStart(3, "0");
 function renderExtras(sales, bill) {
     $("today").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     $("token").textContent = token(state.bills.length + 1);
-    $("clear-cart").disabled = !bill.lines.length;
-    $("remove-coupon").disabled = !state.code;
+    $("clear-cart").disabled = !bill.lines.length || busy || loading;
+    $("remove-coupon").disabled = !state.code || busy || loading;
     $("combo").checked = state.comboEnabled;
-    const capacity = Math.min(...["biryani", "tea"].map(id => sales.items.get(id).stock - (state.cart[id] || 0)));
-    $("add-combo").disabled = capacity < 1;
+    $("combo").disabled = busy || loading;
+    $("reset").disabled = busy || loading;
+    for (const button of document.querySelectorAll("[data-sample]")) button.disabled = busy || loading;
+    const capacity = Math.min(...["biryani", "tea"].map(id => inventory.get(id) - (state.cart[id] || 0)));
+    $("add-combo").disabled = capacity < 1 || busy || loading;
     const offer = state.comboEnabled ? (bill.pairs ? money(bill.combo) + " saved in this cart" : "Automatic offer active") : "Offer paused";
     $("combo-status").textContent = offer + " · " + capacity + " more pairs available";
     $("print-last").disabled = !state.bills.length;
@@ -244,11 +307,11 @@ function resetPayment() {
 // 10. INVENTORY VIEW
 // Display remaining stock and mark products with three or fewer units.
 function renderInventory(sales) {
-    const low = menu.filter(i => sales.items.get(i.id).stock <= 3).length;
+    const low = menu.filter(i => inventory.get(i.id) <= 3).length;
     $("stock-alert").textContent = low ? low + (low === 1 ? " item needs" : " items need")
         + " attention." : "All stock levels are healthy.";
     $("inventory").innerHTML = menu.map(i => {
-        const stock = sales.items.get(i.id).stock;
+        const stock = inventory.get(i.id);
         return '<article class="stat stock-card' + (stock <= 3 ? ' low' : '') + '"><h2>' + i.name
             + '</h2><small>' + (stock === 0 ? 'Sold out' : stock <= 3 ? 'Low stock' : 'In stock')
             + '</small><strong>' + stock + ' / ' + i.initial + '</strong><progress aria-label="'
@@ -334,11 +397,11 @@ function printBill(id) {
 // 15. CSV EXPORT
 // Generate item totals and completed receipts as a downloadable CSV.
 function exportSales() {
-    const sales = report(state.bills);
+    const currentSales = sales;
     const rupees = n => (n / 100).toFixed(2);
     const rows = [["Item", "Quantity sold", "Gross sales INR", "Stock left"]];
     for (const i of menu) {
-        const item = sales.items.get(i.id);
+        const item = currentSales.items.get(i.id);
         rows.push([i.name, item.qty, rupees(item.gross), item.stock]);
     }
     rows.push([], ["Revenue including GST", rupees(sales.revenue)], [],
@@ -359,12 +422,11 @@ function exportSales() {
 }
 
 // 16. STOCK VALIDATION
-// Reject fractional, negative or unavailable quantities before saving.
-function checkStock(cart, bills) {
-    const { items } = report(bills);
+// Reject fractional, negative or unavailable quantities using live API stock.
+function checkStock(cart) {
     for (const [id, qty] of Object.entries(cart)) {
         if (!Number.isInteger(qty) || qty < 1) throw Error("Enter a positive whole quantity.");
-        if (qty > items.get(id).stock) throw Error("Stock limit reached for " + byId.get(id).name + ".");
+        if (qty > inventory.get(id)) throw Error("Stock limit reached for " + byId.get(id).name + ".");
     }
 }
 
@@ -375,7 +437,7 @@ $("cart").addEventListener("change", e => {
     const qty = e.target.valueAsNumber;
     commit(next => {
         if (!next.cart[id]) throw Error("This item is no longer in the cart.");
-        checkStock({ [id]: qty }, next.bills);
+        checkStock({ [id]: qty });
         next.cart[id] = qty;
         return byId.get(id).name + " · quantity " + qty + ".";
     });
@@ -394,7 +456,7 @@ $("combo").addEventListener("change", e => {
 $("add-combo").addEventListener("click", () => commit(next => {
     const cart = { ...next.cart };
     for (const id of ["biryani", "tea"]) cart[id] = (cart[id] || 0) + 1;
-    checkStock(cart, next.bills);
+    checkStock(cart);
     next.cart = cart;
     next.comboEnabled = true;
     return "Biryani and tea added. Combo savings applied.";
@@ -424,35 +486,44 @@ for (const button of document.querySelectorAll("[data-sample]")) {
         const n = button.dataset.sample;
         const cart = n === "1" ? { biryani: 2, dosa: 2, tea: 4 } : { dosa: 1, tea: 3 };
         const saved = await commit(next => {
-            checkStock(cart, next.bills);
+            checkStock(cart);
             Object.assign(next, { cart, code: "HCL10", comboEnabled: false });
             return "Sample " + n + " loaded with automatic offers paused.";
         });
         if (saved) {
             resetPayment();
             $("menu-search").value = "";
-            renderMenu(report(state.bills));
+            renderMenu(sales);
         }
     });
 }
 
-// Restore demo state only after the user confirms deletion of saved orders.
+// Restore server demo data only after the user confirms deletion of saved orders.
 $("reset").addEventListener("click", async () => {
-    if (!confirm("Delete all Tiffin Counter bills and the cart in this browser, restore starting stock and pause automatic offers?")) return;
-    if (await commit(next => {
-        Object.assign(next, { cart: {}, code: "", bills: [], comboEnabled: false });
-        return "Demo reset. Initial stock restored.";
-    })) {
+    if (!confirm("Delete all Tiffin Counter bills and the cart, restore starting stock and pause automatic offers?")) return;
+    if (busy || loading || !loaded) return;
+    busy = true;
+    draw();
+    try {
+        await Api.resetDemo();
+        Object.assign(state, { cart: {}, code: "", comboEnabled: false });
         resetPayment();
         $("menu-search").value = "";
         $("history-search").value = "";
+        const refreshed = await refreshData();
+        if (refreshed) notify("Demo reset. Initial stock restored.");
+        else notify("Demo reset, but the latest canteen data could not be refreshed.", true);
+    } catch (err) {
+        notify("Unable to reset demo data. " + err.message, true);
+    } finally {
+        busy = false;
         draw();
     }
 });
 
 // 18. SEARCH, PAYMENT AND EXPORT EVENTS
 // Update the appropriate view or output when a control is used.
-$("menu-search").addEventListener("input", () => renderMenu(report(state.bills)));
+$("menu-search").addEventListener("input", () => { if (loaded) renderMenu(sales); });
 $("history-search").addEventListener("input", renderHistory);
 
 // Clear outdated notices and refresh the live cash calculation.
@@ -494,4 +565,4 @@ $("theme").addEventListener("click", () => {
 
 // 20. INITIALIZATION
 // Load and render the application on startup.
-refresh();
+refreshData();
