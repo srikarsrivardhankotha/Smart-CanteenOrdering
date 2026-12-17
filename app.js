@@ -242,13 +242,13 @@ $("place").addEventListener("click", async () => {
         if (!bill.lines.length) throw Error("Add an item before placing an order.");
         checkStock(state.cart);
         const tender = Canteen.payment($("method").value, $("cash").value, bill.total);
-        await Api.createOrder({ ...bill, tender, at: new Date().toISOString() });
+        const savedOrder=await Api.createOrder({ ...bill, tender, at: new Date().toISOString() });
         state.cart = {};
         state.code = "";
         resetPayment();
         const refreshed = await refreshData();
         if (!refreshed) notify("Order placed, but the latest canteen data could not be refreshed.", true);
-        else notify("Order placed · " + money(bill.total) + ". Bill saved to Order history.");
+        else notify("Order placed · " + money(savedOrder.total) + ". Bill saved to Order history.");
     } catch (err) {
         notify("Unable to place order. " + err.message, true);
     } finally {
