@@ -1,0 +1,928 @@
+/* 1. Global design tokens: reusable colours and fonts */
+:root {
+    --ink: #203c32;
+    --muted: #53685d;
+    --line: #d7ddd1;
+    --paper: #f7f8f2;
+    --orange: #faad58;
+    --display: Georgia,'Times New Roman',serif;
+    --mono: 'Courier New',monospace;
+}
+
+/* 2. Base styles, keyboard focus and shared shell */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Sans',Arial,sans-serif;
+    margin: 0;
+}
+
+button,input {
+    font: inherit;
+}
+
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible {
+    outline: 3px solid #d2742c;
+    outline-offset: 3px;
+}
+
+button {
+    cursor: pointer;
+}
+
+.shell {
+    width: min(1440px,92%);
+    margin: auto;
+}
+
+/* 3. Header and navigation bar */
+header {
+    background: #173c31;
+    color: white;
+}
+
+.head-inner {
+    min-height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font: 700 25px var(--display);
+    letter-spacing: -1.1px;
+}
+
+.brand-icon {
+    background: #f6b36e;
+    color: #173c31;
+    border-radius: 11px;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    font: 29px/1 Georgia;
+}
+
+nav {
+    display: flex;
+    gap: 6px;
+}
+
+nav button {
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #dbe6dc;
+    padding: 9px 16px;
+    font-size: .92rem;
+}
+
+nav button[aria-current] {
+    background: #36594a;
+    color: white;
+    font-weight: bold;
+}
+
+/* 4. Page structure, shared flex layouts and headings */
+main {
+    padding: 40px 0 48px;
+    min-height: 78vh;
+}
+
+.page-title,.section-head,footer,.money-row,.cart-row,.card-bottom,.product-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+}
+
+.page-title {
+    margin: 0 0 24px;
+}
+
+.eyebrow,.receipt-label,.desk-id,.offer-tag,.product-meta,.ticket span,.ticket small {
+    font: 700 .76rem/1.4 var(--mono);
+    letter-spacing: .095em;
+}
+
+.eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #566b59;
+}
+
+.eyebrow i {
+    width: 17px;
+    height: 3px;
+    background: #cc6f36;
+}
+
+.desk-id {
+    align-self: flex-end;
+    margin-bottom: 10px;
+    color: #667469;
+}
+
+.page-title h1,h1 {
+    font: normal clamp(2.7rem,5vw,4.2rem)/1.04 var(--display);
+    letter-spacing: -.055em;
+    margin: 7px 0 0;
+}
+
+h2,h3 {
+    font-family: var(--display);
+    letter-spacing: -.035em;
+}
+
+h2 {
+    font-size: 2rem;
+}
+
+/* 5. Combo banner and price ticket */
+.offer {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #27533f;
+    border: 1px solid #254c3b;
+    border-radius: 13px;
+    padding: 24px 5%;
+    color: white;
+    min-height: 151px;
+}
+
+.offer:before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 44%;
+    background: repeating-radial-gradient(ellipse at 120% 130%,transparent 0 12px,#91ad79aa 13px,transparent 14px 22px);
+    opacity: .4;
+}
+
+.offer h2 {
+    font-size: clamp(1.8rem,3.6vw,3.15rem);
+    margin: 8px 0 5px;
+    line-height: 1;
+    color: #fff7e8;
+}
+
+.offer p {
+    margin: 0;
+    font-size: .94rem;
+    color: #e4ebe0;
+}
+
+.offer-tag {
+    background: #f5b76d;
+    color: #2e3c29;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: .70rem;
+}
+
+.ticket {
+    flex: none;
+    position: relative;
+    text-align: center;
+    padding: 12px 17px;
+    background: #ffdb96;
+    color: #264432;
+    transform: rotate(5deg);
+    clip-path: polygon(0 0,100% 0,100% 43%,95% 50%,100% 57%,100% 100%,0 100%,0 57%,5% 50%,0 43%);
+}
+
+.ticket strong,.ticket small,.ticket span {
+    display: block;
+}
+
+.ticket strong {
+    font: 700 2.45rem/1.13 var(--display);
+    letter-spacing: -.065em;
+}
+
+.ticket span,.ticket small {
+    font-size: .65rem;
+}
+
+/* 6. Menu grid, product cards and prices */
+.section-head {
+    margin: 28px 0 14px;
+}
+
+.section-head h2,.bill h2 {
+    margin: 0;
+}
+
+.section-head span,.muted {
+    color: var(--muted);
+    font-size: .92rem;
+}
+
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 14px;
+}
+
+.product,.bill,.record,.stat,.report-table {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+}
+
+.product {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.product img {
+    display: block;
+    width: 100%;
+    height: clamp(130px,14vw,210px);
+    object-fit: cover;
+}
+
+.product-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.product-meta {
+    font-size: .68rem;
+    color: #63715d;
+}
+
+.product h3 {
+    font-size: clamp(1.32rem,2vw,1.85rem);
+    margin: 8px 0 4px;
+}
+
+.stock {
+    font-size: .82rem;
+    color: #435e4a;
+}
+
+.stock:before {
+    content: '';
+    display: inline-block;
+    vertical-align: middle;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #6d8b52;
+    margin-right: 6px;
+}
+
+.card-bottom {
+    margin: 18px 0 0;
+    padding-top: 13px;
+    border-top: 1px solid #e7e9df;
+    flex-wrap: wrap;
+}
+
+.price,.money-row b,.qty,.stat strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.price {
+    font-weight: 700;
+}
+
+.add,.step,.apply button,.mini {
+    border: 1px solid #b8cbb8;
+    background: #f1f6eb;
+    border-radius: 6px;
+    color: #284d37;
+}
+
+.add {
+    font-weight: 700;
+    padding: 5px 11px;
+    font-size: .88rem;
+}
+
+.add:hover,.apply button:hover,.step:hover {
+    background: #dceacd;
+}
+
+/* 7. Coupon information banner */
+.coupon-tip {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin: 18px 0;
+    color: #50604f;
+    font-size: .88rem;
+}
+
+.coupon-tip strong {
+    font: 700 .76rem var(--mono);
+    color: #3b5941;
+    border: 1px dashed #8fa28b;
+    padding: 4px 7px;
+    border-radius: 4px;
+}
+
+/* 8. Receipt panel and empty cart state */
+.bill {
+    padding: 22px 23px;
+    border-top: 4px solid #44684c;
+    box-shadow: 0 4px 12px #2b473208;
+}
+
+.bill-top {
+    padding-bottom: 16px;
+    border-bottom: 1px dashed #bbc9b8;
+}
+
+.receipt-label {
+    font-size: .69rem;
+    color: #687861;
+    margin-bottom: 5px;
+}
+
+.bill h2 {
+    font-size: 1.85rem;
+}
+
+.empty {
+    text-align: center;
+    padding: 20px 5px;
+    color: var(--muted);
+    font-size: .87rem;
+}
+
+.empty strong {
+    display: block;
+    margin: 5px 0 2px;
+    color: var(--ink);
+    font-size: 1rem;
+}
+
+.bag {
+    width: 22px;
+    height: 22px;
+    border: 2px solid #84977a;
+    border-radius: 3px;
+    margin: 9px auto;
+    position: relative;
+}
+
+.bag:before {
+    content: '';
+    position: absolute;
+    width: 10px;
+    height: 8px;
+    left: 4px;
+    top: -8px;
+    border: 2px solid #84977a;
+    border-radius: 6px 6px 0 0;
+}
+
+/* 9. Coupon form, totals and checkout button */
+.apply {
+    display: flex;
+    gap: 7px;
+}
+
+.apply input {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+.apply button {
+    padding: 6px 15px;
+    font-weight: 600;
+}
+
+label {
+    font-size: .86rem;
+    font-weight: 600;
+    margin: 0 0 6px;
+}
+
+#coupon-form {
+    border-top: 1px dashed #c7cfc0;
+    padding-top: 14px;
+}
+
+#coupon-message {
+    color: #70521e;
+    display: block;
+}
+
+.money-row {
+    font-size: .92rem;
+    color: #496052;
+    margin: 7px 0;
+}
+
+.money-row.total {
+    border-top: 1px dashed #b4c3b2;
+    margin-top: 12px;
+    padding-top: 12px;
+    color: var(--ink);
+    font: 700 1.3rem var(--display);
+}
+
+#totals {
+    margin-top: 16px;
+}
+
+.place {
+    width: 100%;
+    background: #234d38;
+    border: 0;
+    border-radius: 7px;
+    color: white;
+    font-weight: 700;
+    padding: 11px;
+    margin-top: 8px;
+}
+
+.place:disabled {
+    background: #d9e1d5;
+    color: #4e634e;
+    cursor: default;
+}
+
+/* 10. Cart rows, quantity controls and remove action */
+.cart-row {
+    padding: 12px 0;
+    border-bottom: 1px solid #e7eadf;
+    flex-wrap: wrap;
+}
+
+.quantity {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.step {
+    min-width: 29px;
+    height: 29px;
+}
+
+.remove {
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    color: var(--muted);
+    font-size: .79rem;
+    padding: 3px;
+}
+
+.cart-name {
+    display: block;
+    font-weight: 650;
+}
+
+.cart-row small {
+    color: var(--muted);
+}
+
+/* 11. Shared footer and link styles */
+footer {
+    border-top: 1px solid var(--line);
+    padding: 18px 0 27px;
+    color: #657367;
+    font-size: .85rem;
+}
+
+footer span {
+    font-family: var(--display);
+    font-weight: bold;
+}
+
+a {
+    color: var(--ink);
+}
+
+/* 12. Notifications and form feedback */
+#notice:not(:empty) {
+    border-left: 4px solid #54704b;
+    background: #e9f0e3;
+    padding: 10px 14px;
+    border-radius: 4px;
+    margin-bottom: 18px;
+}
+
+#notice.error {
+    border-color: #b96532;
+    background: #fff0dd;
+}
+
+/* 13. Shared record, inventory and report layouts */
+.record,.report-table,.stat {
+    padding: 18px;
+    margin: 14px 0;
+}
+
+.record summary {
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 12px;
+}
+
+.stat strong {
+    display: block;
+    font: 700 1.75rem var(--display);
+}
+
+table {
+    width: 100%;
+    font-size: .94rem;
+}
+
+td,th {
+    padding: 10px 5px;
+    border-bottom: 1px solid var(--line);
+}
+
+th {
+    font-size: .83rem;
+    color: var(--muted);
+}
+
+[hidden] {
+    display: none!important;
+}
+
+/* 14. Tablet breakpoint */
+@media (max-width:991px) {
+    .bill {
+        max-width: none;
+    }
+    .product img {
+        height: 170px;
+    }
+    .desk-id {
+        display: none;
+    }
+}
+
+/* 15. Mobile breakpoint */
+@media (max-width:600px) {
+    .head-inner {
+        flex-wrap: wrap;
+        gap: 7px;
+        padding: 12px 0 8px;
+    }
+    .brand {
+        font-size: 22px;
+    }
+    .brand-icon {
+        width: 31px;
+        height: 31px;
+        font-size: 24px;
+    }
+    nav {
+        width: 100%;
+        justify-content: space-between;
+    }
+    nav button {
+        padding: 7px 10px;
+    }
+    .shell {
+        width: 92%;
+    }
+    main {
+        padding: 24px 0 32px;
+    }
+    .page-title {
+        margin-bottom: 17px;
+    }
+    .offer {
+        padding: 17px 14px;
+        min-height: 130px;
+    }
+    .offer p {
+        font-size: .83rem;
+    }
+    .ticket {
+        padding: 12px;
+    }
+    .ticket strong {
+        font-size: 1.8rem;
+    }
+    .menu-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    .product {
+        display: grid;
+        grid-template-columns: 110px 1fr;
+    }
+    .product img {
+        height: 100%;
+        min-height: 135px;
+    }
+    .product-body {
+        padding: 12px;
+    }
+    .card-bottom {
+        margin-top: 9px;
+        padding-top: 8px;
+    }
+    .product h3 {
+        margin: 4px 0;
+    }
+    .section-head {
+        margin: 22px 0 10px;
+    }
+    .stats {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+    .stat {
+        margin: 7px 0;
+    }
+    .coupon-tip {
+        align-items: flex-start;
+    }
+    .desk-id {
+        display: none;
+    }
+}
+
+/* 16. Theme switcher, date display and shared controls */
+.theme {
+    border: 1px solid #9bb49e;
+    border-radius: 7px;
+    background: transparent;
+    color: white;
+    padding: 6px 12px;
+    font-size: .9rem;
+}
+
+.desk-date {
+    color: var(--muted);
+}
+
+.cart-head,.controls,.combo-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.cart-head {
+    justify-content: space-between;
+}
+
+/* 17. Offer controls and search inputs */
+.combo-control {
+    margin: 12px 0 5px;
+}
+
+.combo-control label {
+    margin: 0;
+    color: white;
+}
+
+.combo-control input {
+    accent-color: #ecc37b;
+}
+
+.offer small {
+    color: #e2efdc;
+}
+
+.mini {
+    padding: 7px 12px;
+}
+
+.demo p {
+    margin: 12px 0;
+}
+
+.search {
+    background: var(--bs-body-bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    width: 100%;
+    padding: 9px 12px;
+    margin-bottom: 13px;
+}
+
+/* 18. History search field and quantity input */
+#history-search {
+    margin-top: 20px;
+    max-width: 34rem;
+}
+
+.qty {
+    width: 3.4rem;
+    text-align: center;
+    background: var(--bs-body-bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+}
+
+/* 19. Payment controls and validation feedback */
+.payment {
+    border-top: 1px dashed var(--line);
+    margin-top: 14px;
+    padding-top: 12px;
+}
+
+.payment label {
+    margin-top: 5px;
+}
+
+.payment small {
+    display: block;
+    color: var(--muted);
+    margin-top: 5px;
+}
+
+.payment small.invalid {
+    color: #a34520;
+}
+
+.print-latest {
+    width: 100%;
+    margin-top: 8px;
+}
+
+button:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
+.stock-status {
+    font-weight: bold;
+    color: #a34c19;
+}
+
+/* 20. Inventory progress indicators */
+progress {
+    width: 100%;
+    height: .7rem;
+    accent-color: #56835b;
+    vertical-align: middle;
+}
+
+.stock-card strong {
+    margin: .5rem 0;
+}
+
+.stock-card.low progress {
+    accent-color: #c68737;
+}
+
+.stock-card small {
+    color: var(--muted);
+}
+
+#stock-alert {
+    margin: 20px 0 0;
+}
+
+/* 21. Sales summary and item charts */
+.stats.summary {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr));
+    gap: 10px;
+}
+
+.summary .stat {
+    margin: 0;
+}
+
+.bar-row {
+    display: grid;
+    grid-template-columns: minmax(75px,1fr) 3fr minmax(65px,1fr);
+    gap: 10px;
+    align-items: center;
+    margin: 10px 0;
+}
+
+.bar-row span:last-child {
+    text-align: right;
+}
+
+.hidden-print,#print-area {
+    display: none;
+}
+
+/* 22. Dark theme colour overrides */
+[data-bs-theme=dark] {
+    --ink: #f0f6e9;
+    --muted: #c0cfbf;
+    --paper: #18251f;
+    --line: #435449;
+    --bs-body-bg: #202f27;
+    --bs-body-color: #eef4e9;
+}
+
+[data-bs-theme=dark] :is(.product,.bill,.record,.stat,.report-table) {
+    background: #24352b;
+}
+
+[data-bs-theme=dark] :is(.desk-date,.product-meta,.stock,.coupon-tip,.eyebrow,.receipt-label,.money-row,.cart-row small,.section-head span,footer,#coupon-message) {
+    color: #ccdbc3;
+}
+
+[data-bs-theme=dark] :is(.add,.mini,.step,.apply button,.coupon-tip strong) {
+    background: #354d3b;
+    color: #f2f7eb;
+    border-color: #798b75;
+}
+
+[data-bs-theme=dark] #notice:not(:empty) {
+    background: #344c39;
+    color: white;
+}
+
+[data-bs-theme=dark] #notice.error {
+    background: #593b25;
+}
+
+[data-bs-theme=dark] :is(.stock-status,.invalid) {
+    color: #ffc28e;
+}
+
+/* 23. Additional narrow-screen navigation adjustments */
+@media (max-width:750px) {
+    .head-inner {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 0;
+    }
+    .head-inner nav {
+        order: 3;
+        justify-content: space-between;
+        width: 100%;
+    }
+    nav button {
+        padding: 7px 6px;
+        font-size: .86rem;
+    }
+    .desk-date {
+        font-size: .8rem;
+    }
+    .ticket {
+        padding: 9px;
+    }
+    .combo-control {
+        gap: 5px;
+    }
+}
+
+/* 24. Print styles: hide the interface, show only the receipt */
+@media print {
+    body {
+        background: white!important;
+        color: black!important;
+    }
+    body>* {
+        display: none!important;
+    }
+    #print-area {
+        display: block!important;
+        max-width: 100mm;
+        margin: auto;
+        color: black;
+        background: white;
+        font: 12pt Arial;
+        padding: 1rem;
+    }
+    #print-area h1 {
+        font-size: 23pt;
+    }
+    #print-area .money-row {
+        color: black;
+    }
+    #print-area p {
+        margin: 6px 0;
+    }
+}

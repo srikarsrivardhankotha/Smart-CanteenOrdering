@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+    <!-- Document metadata, local stylesheets and deferred JavaScript files. -->
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="theme-color" content="#183d32">
+        <title>Tiffin Counter · Smart Canteen</title>
+        <!-- Bootstrap provides the responsive grid and common form styles. -->
+        <link rel="stylesheet" href="assets/bootstrap.min.css">
+        <!-- Custom styles override and extend Bootstrap. -->
+        <link rel="stylesheet" href="style.css">
+        <!-- Load pure billing functions before the DOM controller. -->
+        <script defer src="billing.js"></script>
+        <!-- Handles interactions after the HTML document is parsed. -->
+        <script defer src="app.js"></script>
+    </head>
+    <body>
+        <!-- HEADER: brand, navigation and theme control -->
+        <header>
+            <div class="shell head-inner">
+                <div class="brand"><span class="brand-icon" aria-hidden="true">♨</span>Tiffin Counter</div>
+                <!-- Navigation buttons identify their target section using data-tab. -->
+                <nav aria-label="Main navigation">
+                    <button data-tab="menu" aria-current="page">Order desk</button>
+                    <button data-tab="inventory">Inventory</button>
+                    <button data-tab="history">Order history</button>
+                    <button data-tab="report">Sales report</button>
+                </nav>
+                <button id="theme" class="theme" aria-pressed="false">Dark theme</button>
+            </div>
+        </header>
+        <!-- MAIN CONTENT: application views -->
+        <main class="shell">
+            <!-- Accessible notification area for success and error messages. -->
+            <div id="notice" role="status" aria-live="polite"></div>
+            <!-- ORDER DESK: menu, cart and billing -->
+            <section id="menu-view">
+                <!-- Page title and date populated by JavaScript. -->
+                <div class="page-title">
+                    <div>
+                        <div class="eyebrow"><i></i> CANTEEN OPERATIONS</div>
+                        <h1>Order desk</h1>
+                    </div>
+                    <div class="desk-date" id="today"></div>
+                </div>
+                <!-- Bootstrap responsive grid: 8 columns for menu, 4 for receipt. -->
+                <div class="row g-4">
+                    <div class="col-lg-8">
+                        <!-- Combo offer controls and price information. -->
+                        <div class="offer">
+                            <div class="offer-copy">
+                                <span class="offer-tag">COUNTER COMBO</span>
+                                <h2>Biryani + Tea</h2>
+                                <p>₹130.00 separately · Save ₹15.00 per pair before GST.</p>
+                                <!-- Add the combo or toggle automatic discounts. -->
+                                <div class="combo-control">
+                                    <button class="add" id="add-combo">+ Add combo</button>
+                                    <label><input type="checkbox" id="combo" checked> Automatic offers</label>
+                                </div>
+                                <small id="combo-status"></small>
+                            </div>
+                            <div class="ticket">
+                                <span>COMBO PRICE</span>
+                                <strong>₹115</strong>
+                                <small>PER PAIR</small>
+                            </div>
+                        </div>
+                        <div class="section-head">
+                            <h2>On the menu</h2>
+                            <span id="menu-count"></span>
+                        </div>
+                        <!-- Search input filters menu cards as the user types. -->
+                        <input class="search" id="menu-search" type="search" aria-label="Search menu" placeholder="Search menu">
+                        <!-- Dynamic food cards are rendered by app.js. -->
+                        <div id="cards" class="menu-grid"></div>
+                        <!-- Display the available coupon and eligibility rule. -->
+                        <div class="coupon-tip">
+                            <strong>HCL10</strong>
+                            <span>Take 10% off orders of ₹300.00 or more after combo savings.</span>
+                        </div>
+                        <!-- Optional demonstration controls for preset orders. -->
+                        <details class="record demo">
+                            <summary>Demo controls</summary>
+                            <p>Load a sample to see the original bill. Enable automatic offers to compare the combo price.</p>
+                            <div class="controls">
+                                <button class="mini" data-sample="1">Load sample 1</button>
+                                <button class="mini" data-sample="2">Load sample 2</button>
+                                <button id="reset" class="mini">Reset demo</button>
+                            </div>
+                        </details>
+                    </div>
+                    <!-- RECEIPT: cart, coupon, payment and checkout -->
+                    <aside class="col-lg-4">
+                        <div class="bill">
+                            <!-- Receipt heading, order token and clear-cart button. -->
+                            <div class="bill-top">
+                                <div class="receipt-label">COUNTER RECEIPT <span id="token"></span></div>
+                                <div class="cart-head">
+                                    <h2>Current order</h2>
+                                    <button class="remove" id="clear-cart">Clear cart</button>
+                                </div>
+                            </div>
+                            <!-- Dynamic order items and quantity controls. -->
+                            <div id="cart"></div>
+                            <!-- Coupon input and apply/remove actions. -->
+                            <form id="coupon-form">
+                                <label for="coupon">Coupon code</label>
+                                <div class="apply">
+                                    <input id="coupon" autocomplete="off" placeholder="Enter code" maxlength="30">
+                                    <button>Apply</button>
+                                    <button id="remove-coupon" type="button" aria-label="Remove coupon">×</button>
+                                </div>
+                                <small id="coupon-message" aria-live="polite"></small>
+                            </form>
+                            <!-- Subtotal, discounts, GST and final amount. -->
+                            <div id="totals"></div>
+                            <!-- Record the payment method; this is not a payment gateway. -->
+                            <div class="payment">
+                                <label for="method">Record payment method</label>
+                                <select class="form-select" id="method">
+                                    <option>Cash</option>
+                                    <option>UPI</option>
+                                    <option>Card</option>
+                                </select>
+                                <!-- Cash amount and calculated change (cash only). -->
+                                <div id="cash-fields">
+                                    <label for="cash">Cash received (₹)</label>
+                                    <input class="form-control" inputmode="decimal" id="cash" placeholder="Leave blank for exact cash">
+                                    <small id="change" aria-live="polite"></small>
+                                </div>
+                            </div>
+                            <!-- Save the completed order and refresh stock. -->
+                            <button class="place" id="place">Place order</button>
+                            <button class="mini print-latest" id="print-last">Print latest receipt</button>
+                        </div>
+                    </aside>
+                </div>
+            </section>
+            <!-- ORDER HISTORY: searchable saved receipts -->
+            <section id="history-view" hidden>
+                <div class="eyebrow"><i></i> COUNTER RECORDS</div>
+                <h1>Order history</h1>
+                <input id="history-search" class="search" type="search" aria-label="Search orders" placeholder="Search by token, item or payment">
+                <!-- Saved receipts are rendered in reverse chronological order. -->
+                <div id="history"></div>
+            </section>
+            <!-- INVENTORY: remaining stock and low-stock messages -->
+            <section id="inventory-view" hidden>
+                <div class="eyebrow"><i></i> KITCHEN STOCK</div>
+                <h1>Inventory</h1>
+                <p id="stock-alert"></p>
+                <!-- Dynamic stock cards show remaining quantities. -->
+                <div id="inventory" class="stats"></div>
+            </section>
+            <!-- SALES REPORT: revenue, quantities and CSV export -->
+            <section id="report-view" hidden>
+                <div class="eyebrow"><i></i> COUNTER RECORDS</div>
+                <div class="section-head">
+                    <h1>Sales report</h1>
+                    <button class="mini" id="export">Download sales CSV</button>
+                </div>
+                <!-- Dynamic summary metrics, charts and sales table. -->
+                <div id="report"></div>
+            </section>
+        </main>
+        <!-- PRINT VIEW: shown only when printing a receipt. -->
+        <section id="print-area" aria-label="Printable receipt"></section>
+    </body>
+</html>
